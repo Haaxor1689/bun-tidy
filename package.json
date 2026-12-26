@@ -1,13 +1,14 @@
 {
   "name": "bun-tidy",
-  "displayName": "Bun Tidy",
-  "description": "Lint and format with bun lint and bun fmt: problems while you type, quick fixes and format on save. Unofficial.",
+  "displayName": "Bun Tidy (Fork)",
+  "description": "Haaxor1689's unofficial fork of Armagan Yilmaz's Bun Tidy: lint and format with Bun.",
   "version": "0.1.3",
-  "publisher": "yilmazarmagan",
+  "publisher": "haaxor1689",
+  "author": "Haaxor1689",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/yilmazarmagan/bun-tidy.git"
+    "url": "https://github.com/Haaxor1689/bun-tidy.git"
   },
   "private": true,
   "icon": "images/icon.png",
@@ -34,12 +35,30 @@
     "workspace"
   ],
   "activationEvents": [
-    "workspaceContains:**/bunfig.toml"
+    "workspaceContains:**/bunfig.toml",
+    "onLanguage:typescript",
+    "onLanguage:typescriptreact",
+    "onLanguage:javascript",
+    "onLanguage:javascriptreact",
+    "onLanguage:json",
+    "onLanguage:jsonc",
+    "onLanguage:json5",
+    "onLanguage:css",
+    "onLanguage:scss",
+    "onLanguage:less",
+    "onLanguage:html",
+    "onLanguage:markdown",
+    "onLanguage:mdx",
+    "onLanguage:yaml",
+    "onLanguage:toml",
+    "onLanguage:graphql",
+    "onLanguage:vue",
+    "onLanguage:svelte"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": false,
-      "description": "bunfig.toml can load lint plugins, which run code from the workspace."
+      "description": "Lint configuration and plugins can run code from the workspace."
     },
     "virtualWorkspaces": false
   },
@@ -63,13 +82,13 @@
           "type": "boolean",
           "default": true,
           "scope": "resource",
-          "description": "Format files with bun fmt in projects that have a [fmt] section in bunfig.toml."
+          "description": "Format workspace files with bun fmt, with or without bunfig.toml."
         },
         "bunTidy.lint.enable": {
           "type": "boolean",
           "default": true,
           "scope": "resource",
-          "description": "Show bun lint problems in projects that have a [lint] section in bunfig.toml."
+          "description": "Show bun lint problems in projects with a Bun, Oxlint, or ESLint configuration."
         },
         "bunTidy.lint.run": {
           "type": "string",

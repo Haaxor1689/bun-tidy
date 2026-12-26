@@ -44,7 +44,7 @@ export class BunClient {
         '--no-script',
         '--stdin',
         `--stdin-filename=${document.fileName}`,
-        '--format=json',
+        '--format=json-with-metadata',
         ...(fix ? ['--fix-dry-run'] : []),
       ],
       successCodes: [0, 1],
@@ -63,15 +63,15 @@ export class BunClient {
     summarize,
     signal,
   }: RunOptions<T>): Promise<T | undefined> {
-    const cwd = await findDocumentProject(document, tool);
-
-    if (!cwd) {
-      return undefined;
-    }
-
     const start = performance.now();
 
     try {
+      const cwd = await findDocumentProject(document, tool);
+
+      if (!cwd) {
+        return undefined;
+      }
+
       const bunPath = resolveBunPath(vscode.workspace.getConfiguration('bunTidy').get('bunPath', ''));
       const { exitCode, stdout, stderr } = await runBun({
         bunPath,

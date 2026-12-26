@@ -29,7 +29,7 @@ export class Status implements vscode.Disposable {
     this.refreshId += 1;
     const refreshId = this.refreshId;
     const document = vscode.window.activeTextEditor?.document;
-    const tools = document ? await findTools(document) : [];
+    const tools = document ? await findTools(document, this) : [];
 
     if (refreshId === this.refreshId) {
       this.tools = tools;
@@ -109,12 +109,21 @@ export class Status implements vscode.Disposable {
   }
 }
 
-async function findTools(document: vscode.TextDocument): Promise<BunTool[]> {
+async function findTools(document: vscode.TextDocument, status: Status): Promise<BunTool[]> {
   const settings = vscode.workspace.getConfiguration('bunTidy', document);
   const candidates = TOOLS.filter(
     ({ setting, languages }) => languages.includes(document.languageId) && settings.get(setting, true),
   );
-  const projects = await Promise.all(candidates.map(({ tool }) => findDocumentProject(document, tool)));
+  const projects = await Promise.all(
+    candidates.map(async ({ tool }) => {
+      try {
+        return await findDocumentProject(document, tool);
+      } catch (error) {
+        status.reportFailure(tool, document, String(error));
+        return document.fileName;
+      }
+    }),
+  );
 
   return candidates.filter((_, index) => projects[index]).map(({ tool }) => tool);
 }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { parseLintReport } from '../../src/lint-report';
 
-const report = (...messages: object[]) => JSON.stringify([{ filePath: '/a.ts', messages }]);
+const report = (...messages: object[]) => JSON.stringify({ results: [{ filePath: '/a.ts', messages }] });
 
 describe('parseLintReport', () => {
   test('changes positions to zero-based positions', () => {
@@ -45,10 +45,14 @@ describe('parseLintReport', () => {
   });
 
   test('returns the fixed text', () => {
-    expect(parseLintReport(JSON.stringify([{ messages: [], output: 'fixed' }])).fixedText).toBe('fixed');
+    expect(parseLintReport(JSON.stringify({ results: [{ messages: [], output: 'fixed' }] })).fixedText).toBe('fixed');
   });
 
   test('accepts an empty report', () => {
-    expect(parseLintReport('[]')).toEqual({ problems: [] });
+    expect(parseLintReport('{"results":[]}')).toEqual({ problems: [] });
+  });
+
+  test('rejects an unexpected report format', () => {
+    expect(() => parseLintReport('{"diagnostics":[]}')).toThrow('Invalid bun lint JSON report.');
   });
 });

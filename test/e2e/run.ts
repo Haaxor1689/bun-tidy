@@ -12,23 +12,11 @@ import { downloadAndUnzipVSCode } from '@vscode/test-electron';
 const TIMEOUT_MS = 180_000;
 const EXTENSION_PATH = process.env['EXTENSION_PATH'] ?? resolve(import.meta.dir, '../..');
 
-const TOOL_SECTIONS = `[lint]
-ignorePatterns = ["generated"]
-
-[lint.rules]
-curly = ["error", "all"]
-eqeqeq = "error"
-
-[fmt]
-singleQuote = true
-ignorePatterns = ["generated"]
-`;
-
 const UNFORMATTED = 'export const name   = "x"\n';
 
 const FILES = {
   'profile/User/settings.json': JSON.stringify({
-    'editor.defaultFormatter': 'yilmazarmagan.bun-tidy',
+    'editor.defaultFormatter': 'haaxor1689.bun-tidy',
     'editor.formatOnSave': true,
     'files.eol': '\n',
     '[plaintext]': { 'files.trimTrailingWhitespace': true },
@@ -38,7 +26,6 @@ const FILES = {
     'workbench.startupEditor': 'none',
   }),
   'workspace/control.txt': 'text\n',
-  'workspace/app/bunfig.toml': TOOL_SECTIONS,
   'workspace/app/format.ts': UNFORMATTED,
   'workspace/app/crlf.ts': 'export const a = 1;\r\nexport const b = 2;\r\n',
   'workspace/app/style.scss': '.a{.b{color:red}}\n',
@@ -50,10 +37,25 @@ const FILES = {
     'export function run(a: boolean) {\n  if (a) return 1;\n  if (!a) return 2;\n  return 3;\n}\n',
   'workspace/app/fix-on-save.ts': 'export function run(a: boolean) {\n  if (a) return "x"\n  return "y"\n}\n',
   'workspace/app/generated/file.ts': `${UNFORMATTED}debugger;\n`,
-  'workspace/plain/bunfig.toml': '[install]\nexact = true\n',
   'workspace/plain/file.ts': `${UNFORMATTED}debugger;\n`,
-  'workspace/broken/bunfig.toml': `${TOOL_SECTIONS}semi = \n`,
   'workspace/broken/file.ts': `${UNFORMATTED}debugger;\n`,
+  'workspace/no-config/file.ts': UNFORMATTED,
+  'workspace/config/.oxfmtrc.json': '{"singleQuote":true}',
+  'workspace/config/oxc/.oxfmtrc.json': '{"singleQuote":false}',
+  'workspace/config/oxc/src/file.ts': UNFORMATTED,
+  'workspace/config/prettier/.prettierrc.json': '{"singleQuote":false}',
+  'workspace/config/prettier/src/file.ts': UNFORMATTED,
+  'workspace/oxlint/.oxlintrc.json': '{"rules":{"eqeqeq":"error","no-var":"error"}}',
+  'workspace/oxlint/src/file.ts': 'export function compare(a: number) { var value = 1; return a == value; }\n',
+  'workspace/nested/.oxlintrc.json': '{"rules":{"eqeqeq":"off"}}',
+  'workspace/nested/sub/.oxlintrc.json': '{"rules":{"eqeqeq":"error"}}',
+  'workspace/nested/sub/src/file.ts': 'export const compare = (a: number) => a == 1;\n',
+  'workspace/eslint/eslint.config.mjs': 'export default [{ files: ["**/*.ts"], rules: { eqeqeq: "error" } }];\n',
+  'workspace/eslint/src/file.ts': 'export const compare = (a: number) => a == 1;\n',
+  'workspace/package-eslint/package.json':
+    '{"eslintConfig":{"parserOptions":{"ecmaVersion":2022,"sourceType":"module"},"rules":{"eqeqeq":"error"}}}',
+  'workspace/package-eslint/src/file.js': 'export const compare = (a) => a == 1;\n',
+  'workspace/dynamic/file.ts': 'export const compare = (a: number) => a == 1;\n',
 };
 
 const directory = await mkdtemp(join(tmpdir(), 'bun-tidy-e2e-'));

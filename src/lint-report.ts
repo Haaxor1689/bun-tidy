@@ -45,7 +45,22 @@ export interface LintReport {
 }
 
 export function parseLintReport(json: string): LintReport {
-  const [result] = JSON.parse(json) as LintFileResult[];
+  const report: unknown = JSON.parse(json);
+
+  if (
+    typeof report !== 'object' ||
+    report === null ||
+    !('results' in report) ||
+    !Array.isArray(report.results) ||
+    !report.results.every(
+      (result: unknown) =>
+        typeof result === 'object' && result !== null && 'messages' in result && Array.isArray(result.messages),
+    )
+  ) {
+    throw new Error('Invalid bun lint JSON report.');
+  }
+
+  const [result]: LintFileResult[] = report.results;
 
   if (!result) {
     return { problems: [] };

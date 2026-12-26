@@ -1,9 +1,29 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 
 export type BunTool = 'fmt' | 'lint';
 
 export const CONFIG_FILE = 'bunfig.toml';
+export const LINT_CONFIG_FILES = [
+  CONFIG_FILE,
+  '.oxlintrc.json',
+  '.oxlintrc.jsonc',
+  'oxlint.config.ts',
+  'oxlint.config.mts',
+  'eslint.config.js',
+  'eslint.config.mjs',
+  'eslint.config.cjs',
+  'eslint.config.ts',
+  'eslint.config.mts',
+  'eslint.config.cts',
+  '.eslintrc',
+  '.eslintrc.js',
+  '.eslintrc.cjs',
+  '.eslintrc.yaml',
+  '.eslintrc.yml',
+  '.eslintrc.json',
+  'package.json',
+];
 
 /** True when bunfig.toml configures the tool. Without a section, the project uses another linter or formatter. */
 export function hasToolSection(toml: string, tool: BunTool): boolean {
@@ -16,15 +36,35 @@ export function hasToolSection(toml: string, tool: BunTool): boolean {
   );
 }
 
-export async function isToolConfigured(directory: string, tool: BunTool): Promise<boolean> {
+async function isLintConfigured(directory: string): Promise<boolean> {
   try {
-    return hasToolSection(await readFile(join(directory, CONFIG_FILE), 'utf8'), tool);
-  } catch {
+    const files = await readdir(directory);
+
+    if (files.some((file) => file !== CONFIG_FILE && file !== 'package.json' && LINT_CONFIG_FILES.includes(file))) {
+      return true;
+    }
+
+    if (files.includes(CONFIG_FILE) && hasToolSection(await readFile(join(directory, CONFIG_FILE), 'utf8'), 'lint')) {
+      return true;
+    }
+
+    if (files.includes('package.json')) {
+      const packageJson: unknown = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'));
+
+      return typeof packageJson === 'object' && packageJson !== null && Object.hasOwn(packageJson, 'eslintConfig');
+    }
+
     return false;
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      return false;
+    }
+
+    throw error;
   }
 }
 
-/** The nearest directory, up to the workspace folder, whose bunfig.toml configures the tool. */
+/** The document directory for formatting, or the nearest lint configuration within the workspace. */
 export async function findProjectRoot(
   filePath: string,
   workspaceRoot: string,
@@ -32,8 +72,12 @@ export async function findProjectRoot(
 ): Promise<string | undefined> {
   let directory = dirname(filePath);
 
+  if (tool === 'fmt') {
+    return isInside(workspaceRoot, directory) ? directory : undefined;
+  }
+
   while (isInside(workspaceRoot, directory)) {
-    if (await isToolConfigured(directory, tool)) {
+    if (await isLintConfigured(directory)) {
       return directory;
     }
 

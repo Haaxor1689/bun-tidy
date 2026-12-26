@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 
@@ -10,6 +10,17 @@ const QUIET_MS = 2_000;
 
 const UNFORMATTED = 'export const name   = "x"\n';
 const FORMATTED = "export const name = 'x';\n";
+const TOOL_SECTIONS = `[lint]
+ignorePatterns = ["generated"]
+
+[lint.rules]
+curly = ["error", "all"]
+eqeqeq = "error"
+
+[fmt]
+singleQuote = true
+ignorePatterns = ["generated"]
+`;
 
 const getPath = (path: string) => join(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '', path);
 const read = (path: string) => readFile(getPath(path), 'utf8');
@@ -118,10 +129,62 @@ const waitForQuickFix = (document: vscode.TextDocument, line: number, title: str
   );
 
 const TESTS: Record<string, () => Promise<void>> = {
-  'activates in a workspace with bunfig.toml': async () => {
-    const extension = vscode.extensions.getExtension('yilmazarmagan.bun-tidy');
+  'activates and formats without bunfig.toml': async () => {
+    await open('no-config/file.ts');
+    const extension = vscode.extensions.getExtension('haaxor1689.bun-tidy');
     await waitFor('Expected an active extension', () => extension?.isActive, Boolean);
     await waitForSaveActions();
+    await save('no-config/file.ts');
+    assert.equal(await read('no-config/file.ts'), 'export const name = "x";\n');
+
+    await Promise.all([
+      writeFile(getPath('app/bunfig.toml'), TOOL_SECTIONS),
+      writeFile(getPath('plain/bunfig.toml'), '[install]\nexact = true\n'),
+      writeFile(getPath('broken/bunfig.toml'), `${TOOL_SECTIONS}semi = \n`),
+    ]);
+  },
+  'uses nested Oxc and Prettier configurations': async () => {
+    for (const path of ['config/oxc/src/file.ts', 'config/prettier/src/file.ts']) {
+      await save(path);
+      assert.equal(await read(path), 'export const name = "x";\n');
+    }
+  },
+  'uses Oxlint configuration for diagnostics and fixes': async () => {
+    const { document } = await open('oxlint/src/file.ts');
+    await waitForRules(document, 'eqeqeq', 'no-var');
+    await vscode.commands.executeCommand('bunTidy.fixAll');
+    assert.match(document.getText(), /\b(?:const|let) value = 1/);
+    await waitForRules(document, 'eqeqeq');
+  },
+  'uses the nearest nested lint configuration': async () => {
+    const { document } = await open('nested/sub/src/file.ts');
+    await waitForRules(document, 'eqeqeq');
+  },
+  'uses ESLint file and package.json configurations': async () => {
+    for (const path of ['eslint/src/file.ts', 'package-eslint/src/file.js']) {
+      const { document } = await open(path);
+      await waitForRules(document, 'eqeqeq');
+    }
+  },
+  'updates linting when package.json configuration changes': async () => {
+    const { document } = await open('package-eslint/src/file.js');
+    await waitForRules(document, 'eqeqeq');
+    await writeFile(getPath('package-eslint/package.json'), '{}');
+    await waitForRules(document);
+    await writeFile(
+      getPath('package-eslint/package.json'),
+      '{"eslintConfig":{"parserOptions":{"ecmaVersion":2022,"sourceType":"module"},"rules":{"eqeqeq":"error"}}}',
+    );
+    await waitForRules(document, 'eqeqeq');
+  },
+  'updates linting when an Oxlint config is added or removed': async () => {
+    const { document } = await open('dynamic/file.ts');
+    await sleep(QUIET_MS);
+    assert.deepEqual(getRules(document), []);
+    await writeFile(getPath('dynamic/.oxlintrc.json'), '{"rules":{"eqeqeq":"error"}}');
+    await waitForRules(document, 'eqeqeq');
+    await unlink(getPath('dynamic/.oxlintrc.json'));
+    await waitForRules(document);
   },
   'formats on save': async () => {
     await save('app/format.ts');
@@ -194,10 +257,10 @@ const TESTS: Record<string, () => Promise<void>> = {
     assert.equal(await read('app/generated/file.ts'), `${UNFORMATTED}debugger;\n\n`);
     assert.deepEqual(getRules(document), []);
   },
-  'leaves a project without the sections alone, until they are added': async () => {
+  'formats without a fmt section and enables lint when a lint section is added': async () => {
     const document = await save('plain/file.ts');
     await sleep(QUIET_MS);
-    assert.equal(await read('plain/file.ts'), `${UNFORMATTED}debugger;\n\n`);
+    assert.equal(await read('plain/file.ts'), 'export const name = "x";\ndebugger;\n');
     assert.deepEqual(getRules(document), []);
 
     await writeFile(getPath('plain/bunfig.toml'), '[lint]\n\n[fmt]\nsingleQuote = true\n');

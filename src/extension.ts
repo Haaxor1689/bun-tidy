@@ -4,7 +4,7 @@ import { CodeActions } from './code-actions';
 import { Formatter } from './formatter';
 import { LINT_LANGUAGES } from './languages';
 import { Linter } from './linter';
-import { CONFIG_FILE } from './project';
+import { LINT_CONFIG_FILES } from './project';
 import { Status } from './status';
 
 export async function activate(context: vscode.ExtensionContext) {
@@ -13,11 +13,11 @@ export async function activate(context: vscode.ExtensionContext) {
   const linter = new Linter(bun);
   const formatter = new Formatter(bun);
   const codeActions = new CodeActions(bun, linter);
-  const configWatcher = vscode.workspace.createFileSystemWatcher(`**/${CONFIG_FILE}`);
+  const configWatcher = vscode.workspace.createFileSystemWatcher(`**/{${LINT_CONFIG_FILES.join(',')}}`);
 
   const refresh = async () => {
     linter.lintOpenDocuments();
-    await Promise.all([formatter.refresh(), status.reset()]);
+    await status.reset();
   };
 
   context.subscriptions.push(
